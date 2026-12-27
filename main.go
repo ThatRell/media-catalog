@@ -104,18 +104,17 @@ func main() {
 	})
 
 	r.GET("/media/:id", func(c *gin.Context) {
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
-		defer cancel()
-
 		id, ok := parseObjectID(c)
 		if !ok {
 			return
 		}
 
-		filter := bson.D{{Key: "_id", Value: id}}
 		var media Media
 
-		err = coll.FindOne(ctx, filter).Decode(&media)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
+
+		err = coll.FindOne(ctx, bson.D{{Key: "_id", Value: id}}).Decode(&media)
 		if err != nil {
 			if errors.Is(err, mongo.ErrNoDocuments) {
 				c.JSON(http.StatusNotFound, gin.H{"error": "no media with given ID"})
@@ -136,7 +135,26 @@ func main() {
 	})
 
 	r.DELETE("/media/:id", func(c *gin.Context) {
-		//id := c.Param("id")
+		id, ok := parseObjectID(c)
+		if !ok {
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
+
+		result, err := coll.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete media"})
+			return
+		}
+
+		if result.DeletedCount == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "no media with given ID"})
+			return
+		}
+
+		c.Status(http.StatusNoContent)
 	})
 
 	// Start server on port 8080 (default)
