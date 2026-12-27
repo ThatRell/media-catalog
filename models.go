@@ -17,3 +17,10 @@ type CreateMediaRequest struct {
 	Rating    *int   `json:"rating" binding:"omitempty,gte=0,lte=10"`
 	Completed bool   `json:"completed"`
 }
+
+type UpdateMediaRequest struct {
+	Title     *string `json:"title" binding:"omitempty,min=1,max=100"`
+	Medium    *string `json:"medium" binding:"omitempty,oneof=movie show game book anime manga"`
+	Rating    *int    `json:"rating" binding:"omitempty,gte=0,lte=10"`
+	Completed *bool   `json:"completed"`
+}

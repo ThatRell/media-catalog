@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type MediaHandler struct {
@@ -78,7 +79,60 @@ func (h *MediaHandler) GetByID(c *gin.Context) {
 }
 
 func (h *MediaHandler) Update(c *gin.Context) {
+	id, ok := parseObjectID(c)
+	if !ok {
+		return
+	}
 
+	var req UpdateMediaRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	setFields := bson.D{}
+	if req.Title != nil {
+		setFields = append(setFields, bson.E{Key: "title", Value: *req.Title})
+	}
+	if req.Medium != nil {
+		setFields = append(setFields, bson.E{Key: "medium", Value: *req.Medium})
+	}
+	if req.Rating != nil {
+		setFields = append(setFields, bson.E{Key: "rating", Value: *req.Rating})
+	}
+	if req.Completed != nil {
+		setFields = append(setFields, bson.E{Key: "completed", Value: *req.Completed})
+	}
+
+	if len(setFields) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "no fields provided to update"})
+		return
+	}
+
+	setFields = append(setFields, bson.E{Key: "updatedat", Value: time.Now().UTC()})
+	update := bson.D{{Key: "$set", Value: setFields}}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	defer cancel()
+
+	filter := bson.D{{Key: "_id", Value: id}}
+	opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
+
+	var updatedMedia Media
+	err := h.mediaCollection.FindOneAndUpdate(ctx, filter, update, opts).Decode(&updatedMedia)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "no media with given id"})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update media"})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":    id,
+		"media": updatedMedia,
+	})
 }
 
 func (h *MediaHandler) Delete(c *gin.Context) {

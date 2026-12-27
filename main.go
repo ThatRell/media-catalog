@@ -69,7 +69,7 @@ func main() {
 	r.POST("/media", mediaHandler.Create)       // POST add new media
 	r.GET("/media", mediaHandler.GetAll)        // GET retrieve all media
 	r.GET("/media/:id", mediaHandler.GetByID)   // GET retive media by id
-	r.PUT("/media/:id", mediaHandler.Update)    // PUT update media with id
+	r.PATCH("/media/:id", mediaHandler.Update)  // PATCH update media with id
 	r.DELETE("/media/:id", mediaHandler.Delete) // DELETE delete media with id
 
 	// Start server on port 8080 (default)
