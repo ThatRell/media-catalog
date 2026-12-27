@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -41,7 +42,7 @@ func main() {
 
 	// Sends a ping to confirm a successful connection
 	var result bson.M
-	if err := client.Database("admin").RunCommand(context.TODO(), bson.D{{"ping", 1}}).Decode(&result); err != nil {
+	if err := client.Database("admin").RunCommand(context.TODO(), bson.D{{Key: "ping", Value: 1}}).Decode(&result); err != nil {
 		log.Fatalf("error pinging mongo: %v", err)
 	}
 	fmt.Println("Pinged your deployment. You successfully connected to MongoDB!")
@@ -63,8 +64,39 @@ func main() {
 	// PUT update media with id
 	// DELETE delete media with id
 
-	r.POST("/media", func(c *gin.Context) {
+	coll := client.Database("combinedDB").Collection("media")
 
+	r.POST("/media", func(c *gin.Context) {
+		var req CreateMediaRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		now := time.Now().UTC()
+		newMedia := Media{
+			Title:     req.Title,
+			Medium:    req.Medium,
+			Rating:    req.Rating,
+			Completed: req.Completed,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}
+
+		// Tie the DB call to the HTTP request context with a 5-second timeout
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer cancel()
+
+		result, err := coll.InsertOne(ctx, newMedia)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save media"})
+			return
+		}
+
+		c.JSON(http.StatusCreated, gin.H{
+			"id":    result.InsertedID,
+			"media": newMedia,
+		})
 	})
 
 	r.GET("/media", func(c *gin.Context) {
@@ -72,15 +104,15 @@ func main() {
 	})
 
 	r.GET("/media/:id", func(c *gin.Context) {
-		id := c.Param("id")
+		//id := c.Param("id")
 	})
 
 	r.PUT("/media/:id", func(c *gin.Context) {
-		id := c.Param("id")
+		//id := c.Param("id")
 	})
 
 	r.DELETE("/media/:id", func(c *gin.Context) {
-		id := c.Param("id")
+		//id := c.Param("id")
 	})
 
 	// Start server on port 8080 (default)
