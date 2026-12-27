@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,9 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func main() {
@@ -30,7 +31,7 @@ func main() {
 	opts := options.Client().ApplyURI(uri).SetCompressors([]string{"zstd"})
 
 	// Creates a new client and connects to the server
-	client, err := mongo.Connect(context.TODO(), opts)
+	client, err := mongo.Connect(opts)
 	if err != nil {
 		log.Fatalf("error connecting to mongo: %v", err)
 	}
@@ -83,8 +84,7 @@ func main() {
 			UpdatedAt: now,
 		}
 
-		// Tie the DB call to the HTTP request context with a 5-second timeout
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 		defer cancel()
 
 		result, err := coll.InsertOne(ctx, newMedia)
@@ -104,7 +104,31 @@ func main() {
 	})
 
 	r.GET("/media/:id", func(c *gin.Context) {
-		//id := c.Param("id")
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
+
+		id, ok := parseObjectID(c)
+		if !ok {
+			return
+		}
+
+		filter := bson.D{{Key: "_id", Value: id}}
+		var media Media
+
+		err = coll.FindOne(ctx, filter).Decode(&media)
+		if err != nil {
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "no media with given ID"})
+			} else {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get media"})
+			}
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"id":    id,
+			"media": media,
+		})
 	})
 
 	r.PUT("/media/:id", func(c *gin.Context) {
@@ -120,4 +144,13 @@ func main() {
 	if err := r.Run(); err != nil {
 		log.Fatalf("failed to run server: %v", err)
 	}
+}
+
+func parseObjectID(c *gin.Context) (bson.ObjectID, bool) {
+	id, err := bson.ObjectIDFromHex(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "malformed ID"})
+		return bson.NilObjectID, false
+	}
+	return id, true
 }
