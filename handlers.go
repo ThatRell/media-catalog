@@ -25,6 +25,7 @@ func (h *MediaHandler) Create(c *gin.Context) {
 
 	now := time.Now().UTC()
 	newMedia := Media{
+		ID:        bson.NewObjectID(),
 		Title:     req.Title,
 		Medium:    req.Medium,
 		Rating:    req.Rating,
@@ -36,20 +37,46 @@ func (h *MediaHandler) Create(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
-	result, err := h.mediaCollection.InsertOne(ctx, newMedia)
+	_, err := h.mediaCollection.InsertOne(ctx, newMedia)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save media"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{
-		"id":    result.InsertedID,
-		"media": newMedia,
-	})
+	c.JSON(http.StatusCreated, newMedia)
 }
 
 func (h *MediaHandler) GetAll(c *gin.Context) {
+	var query ListMediaQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	defer cancel()
+
+	skip := (query.Page - 1) * query.Limit
+	opts := options.Find().SetSort(bson.D{{Key: "createdat", Value: -1}}).SetLimit(query.Limit).SetSkip(skip)
+
+	cursor, err := h.mediaCollection.Find(ctx, bson.D{}, opts)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch media"})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	mediaList := make([]Media, 0)
+	if err = cursor.All(ctx, &mediaList); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to decode media"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"page":  query.Page,
+		"limit": query.Limit,
+		"data":  mediaList,
+	})
 }
 
 func (h *MediaHandler) GetByID(c *gin.Context) {
@@ -72,10 +99,7 @@ func (h *MediaHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"id":    id,
-		"media": media,
-	})
+	c.JSON(http.StatusOK, media)
 }
 
 func (h *MediaHandler) Update(c *gin.Context) {
@@ -129,10 +153,7 @@ func (h *MediaHandler) Update(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"id":    id,
-		"media": updatedMedia,
-	})
+	c.JSON(http.StatusOK, updatedMedia)
 }
 
 func (h *MediaHandler) Delete(c *gin.Context) {

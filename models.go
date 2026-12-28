@@ -1,14 +1,19 @@
 package main
 
-import "time"
+import (
+	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
 
 type Media struct {
-	Title     string    `bson:"title" json:"title"`
-	Medium    string    `bson:"medium" json:"medium"`
-	Rating    *int      `bson:"rating,omitempty" json:"rating,omitempty"`
-	Completed bool      `bson:"completed" json:"completed"`
-	CreatedAt time.Time `bson:"createdat" json:"createdat"`
-	UpdatedAt time.Time `bson:"updatedat" json:"updatedat"`
+	ID        bson.ObjectID `bson:"_id,omitempty" json:"id"`
+	Title     string        `bson:"title" json:"title"`
+	Medium    string        `bson:"medium" json:"medium"`
+	Rating    *int          `bson:"rating,omitempty" json:"rating,omitempty"`
+	Completed bool          `bson:"completed" json:"completed"`
+	CreatedAt time.Time     `bson:"createdat" json:"createdat"`
+	UpdatedAt time.Time     `bson:"updatedat" json:"updatedat"`
 }
 
 type CreateMediaRequest struct {
@@ -23,4 +28,10 @@ type UpdateMediaRequest struct {
 	Medium    *string `json:"medium" binding:"omitempty,oneof=movie show game book anime manga"`
 	Rating    *int    `json:"rating" binding:"omitempty,gte=0,lte=10"`
 	Completed *bool   `json:"completed"`
+}
+
+type ListMediaQuery struct {
+	Page   int64  `form:"page,default=1" binding:"min=1"`
+	Limit  int64  `form:"limit,default=20" binding:"min=1,max=100"`
+	Medium string `form:"medium" binding:"omitempty,oneof=movie show game book anime manga music"`
 }
