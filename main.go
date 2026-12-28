@@ -66,6 +66,20 @@ func main() {
 		mediaCollection: client.Database(dbName).Collection("media"),
 	}
 
+	indexModel := mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "title", Value: 1},
+			{Key: "medium", Value: 1},
+		},
+		Options: options.Index().
+			SetUnique(true).
+			SetCollation(&options.Collation{Locale: "en", Strength: 2}),
+	}
+
+	if _, err := mediaHandler.mediaCollection.Indexes().CreateOne(context.TODO(), indexModel); err != nil {
+		log.Fatalf("failed to create unique index: %v", err)
+	}
+
 	r.POST("/media", mediaHandler.Create)       // POST add new media
 	r.GET("/media", mediaHandler.GetAll)        // GET retrieve all media
 	r.GET("/media/:id", mediaHandler.GetByID)   // GET retive media by id

@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -19,7 +22,7 @@ type MediaHandler struct {
 func (h *MediaHandler) Create(c *gin.Context) {
 	var req CreateMediaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleBindError(c, err)
 		return
 	}
 
@@ -49,7 +52,7 @@ func (h *MediaHandler) Create(c *gin.Context) {
 func (h *MediaHandler) GetAll(c *gin.Context) {
 	var query ListMediaQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleBindError(c, err)
 		return
 	}
 
@@ -110,7 +113,7 @@ func (h *MediaHandler) Update(c *gin.Context) {
 
 	var req UpdateMediaRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		handleBindError(c, err)
 		return
 	}
 
@@ -186,4 +189,25 @@ func parseObjectID(c *gin.Context) (bson.ObjectID, bool) {
 		return bson.NilObjectID, false
 	}
 	return id, true
+}
+
+func handleBindError(c *gin.Context, err error) {
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	var valErrs validator.ValidationErrors
+
+	switch {
+	case errors.As(err, &syntaxErr):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "malformed JSON body"})
+	case errors.As(err, &typeErr):
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": fmt.Sprintf("invalid type for field '%s'", typeErr.Field),
+		})
+	case errors.As(err, &valErrs):
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": fmt.Sprintf("validation failed on field '%s'", valErrs[0].Field()),
+		})
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+	}
 }
