@@ -39,3 +39,9 @@ type ListMediaQuery struct {
 	SortBy    string  `form:"sort_by,default=createdat" binding:"oneof=createdat updatedat rating title"`
 	Order     string  `form:"order,default=desc" binding:"oneof=asc desc"`
 }
+
+type MediaStats struct {
+	TotalMedia     int64    `bson:"total_number_of_media" json:"total_number_of_media"`
+	TotalCompleted int64    `bson:"total_completed" json:"total_completed"`
+	AvgRating      *float64 `bson:"avg_rating" json:"avg_rating"`
+}

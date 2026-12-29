@@ -206,6 +206,44 @@ func (h *MediaHandler) Delete(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+func (h *MediaHandler) GetStats(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	defer cancel()
+
+	pipeline := mongo.Pipeline{
+		{{Key: "$group", Value: bson.D{
+			{Key: "_id", Value: nil},
+			{Key: "total_number_of_media", Value: bson.D{{Key: "$sum", Value: 1}}},
+			{Key: "total_completed", Value: bson.D{
+				{Key: "$sum", Value: bson.D{
+					{Key: "$cond", Value: bson.A{"$completed", 1, 0}},
+				}},
+			}},
+			{Key: "avg_rating", Value: bson.D{{Key: "$avg", Value: "$rating"}}},
+		}}},
+	}
+
+	cursor, err := h.mediaCollection.Aggregate(ctx, pipeline)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve stats"})
+		return
+	}
+	defer cursor.Close(ctx)
+
+	var results []MediaStats
+	if err := cursor.All(ctx, &results); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to decode stats"})
+		return
+	}
+
+	if len(results) == 0 {
+		c.JSON(http.StatusOK, MediaStats{})
+		return
+	}
+
+	c.JSON(http.StatusOK, results[0])
+}
+
 func parseObjectID(c *gin.Context) (bson.ObjectID, bool) {
 	id, err := bson.ObjectIDFromHex(c.Param("id"))
 	if err != nil {

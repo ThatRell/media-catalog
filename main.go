@@ -80,11 +80,12 @@ func main() {
 		log.Fatalf("failed to create unique index: %v", err)
 	}
 
-	r.POST("/media", mediaHandler.Create)       // POST add new media
-	r.GET("/media", mediaHandler.GetAll)        // GET retrieve all media
-	r.GET("/media/:id", mediaHandler.GetByID)   // GET retive media by id
-	r.PATCH("/media/:id", mediaHandler.Update)  // PATCH update media with id
-	r.DELETE("/media/:id", mediaHandler.Delete) // DELETE delete media with id
+	r.POST("/media", mediaHandler.Create)        // POST add new media
+	r.GET("/media", mediaHandler.GetAll)         // GET retrieve all media
+	r.GET("/media/:id", mediaHandler.GetByID)    // GET retive media by id
+	r.PATCH("/media/:id", mediaHandler.Update)   // PATCH update media with id
+	r.DELETE("/media/:id", mediaHandler.Delete)  // DELETE delete media with id
+	r.GET("/media/stats", mediaHandler.GetStats) // GET retrieve # of media, # completed, & avg rating
 
 	// Start server on port 8080 (default)
 	// Server will listen on 0.0.0.0:8080 (localhost:8080 on Windows)
