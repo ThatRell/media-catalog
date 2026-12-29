@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -60,6 +61,10 @@ func (h *MediaHandler) GetAll(c *gin.Context) {
 	defer cancel()
 
 	filter := bson.D{}
+	if query.Title != nil {
+		escaped := regexp.QuoteMeta(*query.Title)
+		filter = append(filter, bson.E{Key: "title", Value: bson.Regex{Pattern: escaped, Options: "i"}})
+	}
 	if query.Medium != nil {
 		filter = append(filter, bson.E{Key: "medium", Value: &query.Medium})
 	}

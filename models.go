@@ -33,6 +33,7 @@ type UpdateMediaRequest struct {
 type ListMediaQuery struct {
 	Page      int64   `form:"page,default=1" binding:"min=1"`
 	Limit     int64   `form:"limit,default=20" binding:"min=1,max=100"`
+	Title     *string `form:"title" binding:"omitempty"`
 	Medium    *string `form:"medium" binding:"omitempty,oneof=movie show game book anime manga"`
 	Completed *bool   `form:"completed"`
 	SortBy    string  `form:"sort_by,default=createdat" binding:"oneof=createdat updatedat rating title"`
