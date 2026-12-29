@@ -35,4 +35,6 @@ type ListMediaQuery struct {
 	Limit     int64   `form:"limit,default=20" binding:"min=1,max=100"`
 	Medium    *string `form:"medium" binding:"omitempty,oneof=movie show game book anime manga"`
 	Completed *bool   `form:"completed"`
+	SortBy    string  `form:"sort_by,default=createdat" binding:"oneof=createdat updatedat rating title"`
+	Order     string  `form:"order,default=desc" binding:"oneof=asc desc"`
 }

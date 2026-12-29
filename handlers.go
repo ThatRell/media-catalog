@@ -67,8 +67,19 @@ func (h *MediaHandler) GetAll(c *gin.Context) {
 		filter = append(filter, bson.E{Key: "completed", Value: &query.Completed})
 	}
 
+	sortDir := -1 // sort direction
+	if query.Order == "asc" {
+		sortDir = 1
+	}
+
+	sort := bson.D{{Key: query.SortBy, Value: sortDir}}
+
+	if query.SortBy != "createdat" {
+		sort = append(sort, bson.E{Key: "createdat", Value: -1}) // secondary sort for pagination
+	}
+
 	skip := (query.Page - 1) * query.Limit
-	opts := options.Find().SetSort(bson.D{{Key: "createdat", Value: -1}}).SetLimit(query.Limit).SetSkip(skip)
+	opts := options.Find().SetSort(sort).SetLimit(query.Limit).SetSkip(skip)
 
 	cursor, err := h.mediaCollection.Find(ctx, filter, opts)
 	if err != nil {
