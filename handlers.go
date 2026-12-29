@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -27,6 +28,12 @@ func (h *MediaHandler) Create(c *gin.Context) {
 		return
 	}
 
+	req.Title = strings.TrimSpace(req.Title)
+	if req.Title == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error:": "title cannot be blank"})
+		return
+	}
+
 	now := time.Now().UTC()
 	newMedia := Media{
 		ID:        bson.NewObjectID(),
@@ -43,7 +50,11 @@ func (h *MediaHandler) Create(c *gin.Context) {
 
 	_, err := h.mediaCollection.InsertOne(ctx, newMedia)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save media"})
+		if mongo.IsDuplicateKeyError(err) {
+			c.JSON(http.StatusConflict, gin.H{"error": "failed to save media: duplicate title"})
+		} else {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save media"})
+		}
 		return
 	}
 
@@ -66,10 +77,10 @@ func (h *MediaHandler) GetAll(c *gin.Context) {
 		filter = append(filter, bson.E{Key: "title", Value: bson.Regex{Pattern: escaped, Options: "i"}})
 	}
 	if query.Medium != nil {
-		filter = append(filter, bson.E{Key: "medium", Value: &query.Medium})
+		filter = append(filter, bson.E{Key: "medium", Value: *query.Medium})
 	}
 	if query.Completed != nil {
-		filter = append(filter, bson.E{Key: "completed", Value: &query.Completed})
+		filter = append(filter, bson.E{Key: "completed", Value: *query.Completed})
 	}
 
 	sortDir := -1 // sort direction
@@ -119,7 +130,7 @@ func (h *MediaHandler) GetByID(c *gin.Context) {
 	err := h.mediaCollection.FindOne(ctx, bson.D{{Key: "_id", Value: id}}).Decode(&media)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "no media with given ID"})
+			c.JSON(http.StatusNotFound, gin.H{"error": "no media with given id"})
 		} else {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get media"})
 		}
@@ -143,7 +154,13 @@ func (h *MediaHandler) Update(c *gin.Context) {
 
 	setFields := bson.D{}
 	if req.Title != nil {
-		setFields = append(setFields, bson.E{Key: "title", Value: *req.Title})
+		title := strings.TrimSpace(*req.Title)
+		if title == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "title cannot be blank"})
+			return
+		}
+
+		setFields = append(setFields, bson.E{Key: "title", Value: title})
 	}
 	if req.Medium != nil {
 		setFields = append(setFields, bson.E{Key: "medium", Value: *req.Medium})
@@ -199,7 +216,7 @@ func (h *MediaHandler) Delete(c *gin.Context) {
 	}
 
 	if result.DeletedCount == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "no media with given ID"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "no media with given id"})
 		return
 	}
 
@@ -247,7 +264,7 @@ func (h *MediaHandler) GetStats(c *gin.Context) {
 func parseObjectID(c *gin.Context) (bson.ObjectID, bool) {
 	id, err := bson.ObjectIDFromHex(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "malformed ID"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "malformed id"})
 		return bson.NilObjectID, false
 	}
 	return id, true
