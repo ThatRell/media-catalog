@@ -59,10 +59,18 @@ func (h *MediaHandler) GetAll(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
+	filter := bson.D{}
+	if query.Medium != nil {
+		filter = append(filter, bson.E{Key: "medium", Value: &query.Medium})
+	}
+	if query.Completed != nil {
+		filter = append(filter, bson.E{Key: "completed", Value: &query.Completed})
+	}
+
 	skip := (query.Page - 1) * query.Limit
 	opts := options.Find().SetSort(bson.D{{Key: "createdat", Value: -1}}).SetLimit(query.Limit).SetSkip(skip)
 
-	cursor, err := h.mediaCollection.Find(ctx, bson.D{}, opts)
+	cursor, err := h.mediaCollection.Find(ctx, filter, opts)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch media"})
 		return
